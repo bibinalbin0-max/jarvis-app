@@ -15,6 +15,9 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
@@ -22,6 +25,30 @@ class MainActivity : AppCompatActivity() {
     private lateinit var recognizer: SpeechRecognizer
     private lateinit var tts: TextToSpeech
     private lateinit var label: TextView
+
+    val serverUrl = "https://weathered-wildflower-6bc6.bibinalbin0.workers.dev"
+
+    fun askServer(text: String) {
+        Thread {
+            try {
+                val conn = URL(serverUrl).openConnection() as HttpURLConnection
+                conn.requestMethod = "POST"
+                conn.setRequestProperty("Content-Type", "application/json")
+                conn.doOutput = true
+                val json = JSONObject()
+                json.put("text", text)
+                conn.outputStream.write(json.toString().toByteArray())
+                val reply = conn.inputStream.bufferedReader().readText()
+                val answer = JSONObject(reply).getString("answer")
+                runOnUiThread {
+                    label.text = "Jarvis: " + answer
+                    tts.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "j")
+                }
+            } catch (e: Exception) {
+                runOnUiThread { label.text = "Server error: " + e.message }
+            }
+        }.start()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,9 +77,8 @@ class MainActivity : AppCompatActivity() {
                     SpeechRecognizer.RESULTS_RECOGNITION
                 )
                 val heard = list?.firstOrNull() ?: ""
-                label.text = "You: " + heard
-                tts.speak("You said " + heard,
-                    TextToSpeech.QUEUE_FLUSH, null, "j")
+                label.text = "You: " + heard + "\nThinking..."
+                askServer(heard)
             }
             override fun onError(error: Int) {
                 label.text = "Error " + error
